@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="playground.Api.Tests/playground.Api.Tests.csproj" />
+  <Project Path="playground.API/playground.API.csproj" />
+</Solution>

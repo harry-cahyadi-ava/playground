@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>playground.Api.Tests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\playground.API\playground.API.csproj" />
+    <!-- The contract test compares the built schema with the source-of-truth SDL -->
+    <Content Include="..\..\..\schema.graphql" Link="schema.graphql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="playground.API.GraphQL" />
+    <Using Include="playground.API.GraphQL.Authorization" />
+    <Using Include="playground.API.GraphQL.Data" />
+    <Using Include="playground.API.GraphQL.Diagnostics" />
+    <Using Include="playground.API.GraphQL.Paging" />
+    <Using Include="playground.API.GraphQL.Scalars" />
+    <Using Include="playground.API.GraphQL.Types" />
+  </ItemGroup>
+
+</Project>
