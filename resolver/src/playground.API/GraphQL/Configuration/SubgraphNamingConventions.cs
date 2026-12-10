@@ -2,7 +2,7 @@ using playground.API.GraphQL.Types;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
 
-namespace playground.API.GraphQL;
+namespace playground.API.GraphQL.Configuration;
 
 /// <summary>
 /// Lets C# names dictate the schema names without naming attributes. C# interfaces carry the conventional

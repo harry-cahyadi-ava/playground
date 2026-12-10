@@ -1,4 +1,4 @@
-namespace playground.API.GraphQL;
+namespace playground.API.GraphQL.Configuration;
 
 /// <summary>Limits applied to every GraphQL operation. Validated at startup.</summary>
 public sealed class GraphQLExecutionOptions

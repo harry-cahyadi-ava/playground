@@ -1,4 +1,4 @@
-using playground.API.GraphQL;
+using playground.API.GraphQL.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 

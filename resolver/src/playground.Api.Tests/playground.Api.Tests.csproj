@@ -22,8 +22,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Using Include="playground.API.GraphQL" />
     <Using Include="playground.API.GraphQL.Authorization" />
+    <Using Include="playground.API.GraphQL.Configuration" />
     <Using Include="playground.API.GraphQL.Data" />
     <Using Include="playground.API.GraphQL.Diagnostics" />
     <Using Include="playground.API.GraphQL.Directives" />

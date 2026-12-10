@@ -18,7 +18,7 @@ using AspNetCoreAuthorizationOptions = Microsoft.AspNetCore.Authorization.Author
 // Makes the source generator emit AddDigitalReceiptsTypes(), which registers every resolver, type extension and DataLoader.
 [assembly: Module("DigitalReceiptsTypes")]
 
-namespace playground.API.GraphQL;
+namespace playground.API.GraphQL.Configuration;
 
 public static class ServiceCollectionExtensions
 {

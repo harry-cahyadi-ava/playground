@@ -1,7 +1,7 @@
 using HotChocolate.AspNetCore.Extensions;
 using playground.API.GraphQL.Authorization;
 
-namespace playground.API.GraphQL;
+namespace playground.API.GraphQL.Configuration;
 
 public static class EndpointRouteBuilderExtensions
 {

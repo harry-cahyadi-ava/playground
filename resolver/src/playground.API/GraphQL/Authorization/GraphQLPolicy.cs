@@ -25,7 +25,7 @@ public static class GraphQLPolicy
     public const string SubjectClaim = "sub";
 
     /// <summary>
-    /// The policy of the <c>/graphql</c> endpoint itself (see <see cref="EndpointRouteBuilderExtensions.MapGraphQLEndpoint"/>).
+    /// The policy of the <c>/graphql</c> endpoint itself (see <see cref="Configuration.EndpointRouteBuilderExtensions.MapGraphQLEndpoint"/>).
     /// It makes ASP.NET Core authenticate the request with <see cref="AuthenticationScheme"/> only, and never rejects:
     /// a missing or rejected token leaves the caller anonymous, and <c>[Authorize]</c> on the fields decides. Because
     /// the endpoint has its own policy, a fallback policy of the host does not apply to it.
