@@ -39,10 +39,13 @@ public sealed record ReceiptTransactionItemProduct : IReceiptTransactionItemDeta
     /// <summary>The (static) name of the product, as shown to the customer at the time of purchase.</summary>
     public required string Name { get; init; }
 
-    /// <summary>The (static) quantity of the product in the transaction.</summary>
+    /// <summary>The picked (Online)/purchased (In-store) quantity recorded on the receipt.</summary>
     public required double Quantity { get; init; }
 
-    /// <summary>The exact quantity of the product ordered by the customer.</summary>
+    /// <summary>
+    /// The quantity the customer originally requested.
+    /// This would be null for In-store transactions.
+    /// </summary>
     public double? QuantityOrdered { get; init; }
 
     /// <summary>Indicates how a product's quantity is measured.</summary>

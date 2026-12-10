@@ -8,89 +8,94 @@ namespace playground.API.GraphQL.Types;
 // another key with [DataValueKey].
 
 /// <summary>The sales channel of the receipt.</summary>
+/// <remarks>
+/// <c>rafeSalesChannelCode</c> is the Order subgraph's code for the same channel (see
+/// <see cref="Data.OrderReferences"/>); channels without an Order subgraph equivalent have none.
+/// </remarks>
 public enum ReceiptTransactionSalesChannel
 {
-    [Metadata("id", "CS")]
-    ColesSupermarket,
+    [Metadata(MetadataKeys.Id, "CS")]
+    BrickMortar,
 
-    [Metadata("id", "CO_CS")]
+    [Metadata(MetadataKeys.Id, "CO_CS")]
+    [Metadata(MetadataKeys.RafeSalesChannelCode, "COL")]
     ColesOnline,
 }
 
 /// <summary>The types of invoice associated with a transaction.</summary>
 public enum ReceiptTransactionInvoiceType
 {
-    [Metadata("id", "CREATED")]
+    [Metadata(MetadataKeys.Id, "CREATED")]
     Creation,
 
-    [Metadata("id", "AMENDED")]
+    [Metadata(MetadataKeys.Id, "AMENDED")]
     Amendment,
 
-    [Metadata("id", "REDELIVERED")]
+    [Metadata(MetadataKeys.Id, "REDELIVERED")]
     Redelivery,
 
-    [Metadata("id", "REFUNDED")]
+    [Metadata(MetadataKeys.Id, "REFUNDED")]
     Refund,
 
-    [Metadata("id", "COLESPLUS_SUBSCRIPTION")]
+    [Metadata(MetadataKeys.Id, "COLESPLUS_SUBSCRIPTION")]
     ColesplusSubscription,
 
-    [Metadata("id", "COLESPLUS_SUBSCRIPTION_REFUNDED")]
+    [Metadata(MetadataKeys.Id, "COLESPLUS_SUBSCRIPTION_REFUNDED")]
     ColesplusSubscriptionRefund,
 }
 
 /// <summary>The receipt transaction item unit of measure.</summary>
 public enum ReceiptTransactionItemUom
 {
-    [Metadata("id", "ea")]
+    [Metadata(MetadataKeys.Id, "ea")]
     Each,
 
-    [Metadata("id", "g")]
+    [Metadata(MetadataKeys.Id, "g")]
     Grams,
 }
 
 /// <summary>Represents the types of quantity measurements for a transaction item.</summary>
 public enum ReceiptTransactionItemQuantityType
 {
-    [Metadata("id", "0")]
+    [Metadata(MetadataKeys.Id, "0")]
     Count,
 
-    [Metadata("id", "1")]
+    [Metadata(MetadataKeys.Id, "1")]
     Weighted,
 }
 
 /// <summary>The brand which identifies which retail chain the store belongs to.</summary>
 /// <remarks>Stored in the data source by its <c>ctx</c> (Digital Receipt service context) metadata.</remarks>
-[DataValueKey("ctx")]
+[DataValueKey(MetadataKeys.Ctx)]
 public enum ReceiptTransactionStoreBrand
 {
-    [Metadata("abn", "78 104 811 216")]
-    [Metadata("ctx", "CEXP_CE")]
-    [Metadata("entity", "Eureka Operations Pty Ltd")]
-    [Metadata("id", "1")]
+    [Metadata(MetadataKeys.Abn, "78 104 811 216")]
+    [Metadata(MetadataKeys.Ctx, "CEXP_CE")]
+    [Metadata(MetadataKeys.Entity, "Eureka Operations Pty Ltd")]
+    [Metadata(MetadataKeys.Id, "1")]
     ColesExpress,
 
-    [Metadata("abn", "45 004 189 708")]
-    [Metadata("ctx", "SMKT_CS")]
-    [Metadata("entity", "COLES SUPERMARKETS AUSTRALIA PTY LTD")]
-    [Metadata("id", "2")]
+    [Metadata(MetadataKeys.Abn, "45 004 189 708")]
+    [Metadata(MetadataKeys.Ctx, "SMKT_CS")]
+    [Metadata(MetadataKeys.Entity, "COLES SUPERMARKETS AUSTRALIA PTY LTD")]
+    [Metadata(MetadataKeys.Id, "2")]
     ColesSupermarket,
 
-    [Metadata("abn", "82 007 512 414")]
-    [Metadata("ctx", "LIQ_LL")]
-    [Metadata("entity", "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
-    [Metadata("id", "3")]
+    [Metadata(MetadataKeys.Abn, "82 007 512 414")]
+    [Metadata(MetadataKeys.Ctx, "LIQ_LL")]
+    [Metadata(MetadataKeys.Entity, "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
+    [Metadata(MetadataKeys.Id, "3")]
     Liquorland,
 
-    [Metadata("abn", "82 007 512 414")]
-    [Metadata("ctx", "LIQ_1C")]
-    [Metadata("entity", "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
-    [Metadata("id", "4")]
+    [Metadata(MetadataKeys.Abn, "82 007 512 414")]
+    [Metadata(MetadataKeys.Ctx, "LIQ_1C")]
+    [Metadata(MetadataKeys.Entity, "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
+    [Metadata(MetadataKeys.Id, "4")]
     FirstChoiceLiquor,
 
-    [Metadata("abn", "82 007 512 414")]
-    [Metadata("ctx", "LIQ_VC")]
-    [Metadata("entity", "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
-    [Metadata("id", "5")]
+    [Metadata(MetadataKeys.Abn, "82 007 512 414")]
+    [Metadata(MetadataKeys.Ctx, "LIQ_VC")]
+    [Metadata(MetadataKeys.Entity, "LIQUORLAND (AUSTRALIA) PTY. LTD.")]
+    [Metadata(MetadataKeys.Id, "5")]
     VintageCellars,
 }

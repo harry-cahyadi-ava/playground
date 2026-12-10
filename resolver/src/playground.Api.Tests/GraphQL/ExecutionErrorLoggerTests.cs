@@ -38,11 +38,23 @@ public sealed class ExecutionErrorLoggerTests
 
         // A coded pagination error and an authorisation rejection are the client's concern, not an incident.
         using var pagination = await harness.ExecuteAsync("{ receipts(input: { pagination: { first: 1000 } }) { __typename } }");
-        using var unauthorised = await harness.ExecuteAsAsync("{ broken }", authorization: null);
+        using var unauthorised = await harness.ExecuteAsAsync(BrokenQuery, TestUsers.Anonymous);
 
         Assert.True(pagination.RootElement.TryGetProperty("errors", out _));
         Assert.True(unauthorised.RootElement.TryGetProperty("errors", out _));
         Assert.DoesNotContain(harness.Logs.Entries, e => e.Category == typeof(ExecutionErrorLogger).FullName);
+    }
+
+    [Fact]
+    public async Task OnError_WhenResolverThrowsUnexpectedly_ReturnsUpstreamErrorWithoutDetails()
+    {
+        await using var harness = await CreateHarnessAsync();
+
+        using var result = await harness.ExecuteAsync(BrokenQuery);
+
+        var error = Assert.Single(result.RootElement.GetProperty("errors").EnumerateArray());
+        Assert.Equal(ReceiptErrorCodes.UpstreamError, error.GetProperty("extensions").GetProperty("code").GetString());
+        Assert.DoesNotContain(TestOnlyQueries.FailureMessage, result.RootElement.GetRawText());
     }
 
     [Fact]
@@ -74,6 +86,7 @@ public sealed class ExecutionErrorLoggerTests
     {
         public const string FailureMessage = "Something broke.";
 
+        [HotChocolate.Authorization.Authorize]
         public string GetBroken() => throw new InvalidOperationException(FailureMessage);
     }
 }

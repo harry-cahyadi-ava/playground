@@ -41,10 +41,30 @@ public sealed class ReceiptTransactionTests
     [Fact]
     public async Task GetReceiptAsync_WhenReceiptIsInStore_ReturnsNullOrder()
     {
-        var receipt = await ReceiptAsync("receipt-1", "order { id } store { id }");
+        var receipt = await ReceiptAsync("receipt-1", "order { salesChannelOrderId } fulfilmentStore { id }");
 
         Assert.Equal(JsonValueKind.Null, receipt.GetProperty("order").ValueKind);
-        Assert.Equal("store-42", receipt.GetProperty("store").GetProperty("id").GetString());
+        Assert.Equal("store-42", receipt.GetProperty("fulfilmentStore").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task GetReceiptAsync_WhenReceiptHasCustomerDetails_ResolvesThemWithCustomerReference()
+    {
+        var customer = (await ReceiptAsync("receipt-2", "customer { customer { id } name abn email poNumber }")).GetProperty("customer");
+
+        Assert.Equal(TestReceipts.CcpId, customer.GetProperty("customer").GetProperty("id").GetString());
+        Assert.Equal("Sam Sample", customer.GetProperty("name").GetString());
+        Assert.Equal("51 824 753 556", customer.GetProperty("abn").GetString());
+        Assert.Equal("PO-7781", customer.GetProperty("poNumber").GetString());
+        Assert.Equal(JsonValueKind.Null, customer.GetProperty("email").ValueKind);
+    }
+
+    [Fact]
+    public async Task GetReceiptAsync_WhenReceiptHasNoCustomerDetails_ReturnsNullCustomer()
+    {
+        var receipt = await ReceiptAsync("receipt-1", "customer { name }");
+
+        Assert.Equal(JsonValueKind.Null, receipt.GetProperty("customer").ValueKind);
     }
 
     [Fact]
@@ -142,7 +162,7 @@ public sealed class ReceiptTransactionTests
     {
         var payment = (await ReceiptAsync(
             "receipt-2",
-            "payments { amount refundAmount paymentMethod { type scheme cardEndingNumber tenderId } metadata { merchantName transactionDate responseMessage } }"))
+            "payments { amount refundAmount paymentMethod { type cardScheme last4Pan tenderId } metadata { merchantName transactionDate responseMessage } }"))
             .GetProperty("payments")[0];
 
         Assert.Equal(10m, payment.GetProperty("amount").GetDecimal());
@@ -150,8 +170,8 @@ public sealed class ReceiptTransactionTests
 
         var method = payment.GetProperty("paymentMethod");
         Assert.Equal("CREDIT", method.GetProperty("type").GetString());
-        Assert.Equal("VISA", method.GetProperty("scheme").GetString());
-        Assert.Equal("4242", method.GetProperty("cardEndingNumber").GetString());
+        Assert.Equal("VISA", method.GetProperty("cardScheme").GetString());
+        Assert.Equal("4242", method.GetProperty("last4Pan").GetString());
         Assert.Equal("tender-2", method.GetProperty("tenderId").GetString());
 
         var metadata = payment.GetProperty("metadata");

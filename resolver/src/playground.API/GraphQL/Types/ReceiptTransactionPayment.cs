@@ -62,13 +62,13 @@ public sealed record ReceiptTransactionPaymentMethod
     /// The card scheme (e.g. VISA, MASTER CARD, AMEX, etc) used for card payments.
     /// This field will be null for non-card payments.
     /// </summary>
-    public string? Scheme { get; init; }
+    public string? CardScheme { get; init; }
 
     /// <summary>
     /// The masked or truncated card number shown on the transaction, typically containing only the last few digits.
     /// This field will be null for non-card payments.
     /// </summary>
-    public string? CardEndingNumber { get; init; }
+    public string? Last4Pan { get; init; }
 
     /// <summary>The tender identifier (transaction.tenders[].tenderId).</summary>
     [ID]

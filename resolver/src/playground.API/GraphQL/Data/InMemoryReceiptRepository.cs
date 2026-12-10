@@ -76,8 +76,8 @@ public sealed class InMemoryReceiptRepository : IReceiptRepository
     {
         var transaction = receipt.Transaction;
 
-        return (orderIds is null || (transaction.Order is { } order && orderIds.Contains(order.Id)))
-            && (filter.StoreId is null || transaction.Store.Id == filter.StoreId)
+        return (orderIds is null || (transaction.Order is { } order && orderIds.Contains(order.SalesChannelOrderId)))
+            && (filter.StoreId is null || transaction.FulfilmentStore.Id == filter.StoreId)
             && (storeBrand is null || string.Equals(receipt.StoreBrand, storeBrand, StringComparison.OrdinalIgnoreCase))
             && (filter.SalesChannel is null || transaction.SalesChannel == filter.SalesChannel)
             && (filter.DateFrom is null || transaction.ProcessedAt >= filter.DateFrom)

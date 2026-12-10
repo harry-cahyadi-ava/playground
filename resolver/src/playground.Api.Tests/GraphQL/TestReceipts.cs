@@ -6,6 +6,11 @@ internal static class TestReceipts
 {
     public const string CcpId = "ccp-1";
     public const string OrderId = "order-1";
+    /// <summary>The sales channel code orders are stored with; the Order reference carries the Order subgraph's code.</summary>
+    public const string OrderSalesChannelCode = "CO_CS";
+
+    /// <summary>The Order subgraph's code for <see cref="OrderSalesChannelCode"/>.</summary>
+    public const string OrderSubgraphSalesChannelCode = "COL";
 
     public static StoredReceipt Create(
         string id,
@@ -14,7 +19,7 @@ internal static class TestReceipts
         string? orderId = null,
         string storeId = "store-1",
         ReceiptTransactionStoreBrand brand = ReceiptTransactionStoreBrand.ColesSupermarket,
-        ReceiptTransactionSalesChannel channel = ReceiptTransactionSalesChannel.ColesSupermarket,
+        ReceiptTransactionSalesChannel channel = ReceiptTransactionSalesChannel.BrickMortar,
         int itemCount = 0,
         Func<ReceiptTransaction, ReceiptTransaction>? configure = null)
     {
@@ -22,8 +27,8 @@ internal static class TestReceipts
         {
             Id = id,
             ReceiptId = $"{id}-receipt",
-            Order = orderId is null ? null : new Order(orderId),
-            Store = new Store(storeId),
+            Order = orderId is null ? null : OrderReferences.Create(orderId, OrderSalesChannelCode),
+            FulfilmentStore = new Store(storeId),
             ProcessedAt = processedAt ?? Day(1),
             SalesChannel = channel,
             Amount = Amount(10m),
@@ -112,7 +117,7 @@ internal static class TestReceipts
                 new ReceiptTransactionPayment
                 {
                     Amount = 14.80m,
-                    PaymentMethod = new ReceiptTransactionPaymentMethod { Type = "CARD", Scheme = "EFTPOS", CardEndingNumber = "1234", TenderId = "tender-1" },
+                    PaymentMethod = new ReceiptTransactionPaymentMethod { Type = "CARD", CardScheme = "EFTPOS", Last4Pan = "1234", TenderId = "tender-1" },
                 },
             ],
             Flybuys = new ReceiptTransactionFlybuys
@@ -127,6 +132,13 @@ internal static class TestReceipts
         {
             InvoiceType = ReceiptTransactionInvoiceType.Creation,
             IsTaxInvoiceAvailable = true,
+            Customer = new ReceiptTransactionCustomer
+            {
+                Customer = new Customer(CcpId),
+                Name = "Sam Sample",
+                Abn = "51 824 753 556",
+                PoNumber = "PO-7781",
+            },
             Items =
             [
                 new ReceiptTransactionItem
@@ -158,7 +170,7 @@ internal static class TestReceipts
                 new ReceiptTransactionPayment
                 {
                     Amount = 10m,
-                    PaymentMethod = new ReceiptTransactionPaymentMethod { Type = "CREDIT", Scheme = "VISA", CardEndingNumber = "4242", TenderId = "tender-2" },
+                    PaymentMethod = new ReceiptTransactionPaymentMethod { Type = "CREDIT", CardScheme = "VISA", Last4Pan = "4242", TenderId = "tender-2" },
                     Metadata = new ReceiptTransactionPaymentMetadata
                     {
                         MerchantName = "Coles Online",

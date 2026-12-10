@@ -8,7 +8,7 @@ public sealed class SimulatedReceiptDataTests
         var receipts = SimulatedReceiptData.Receipts;
 
         var inStore = receipts[0].Transaction;
-        Assert.Equal(ReceiptTransactionSalesChannel.ColesSupermarket, inStore.SalesChannel);
+        Assert.Equal(ReceiptTransactionSalesChannel.BrickMortar, inStore.SalesChannel);
         var apples = Assert.IsType<ReceiptTransactionItemProduct>(inStore.Items[1].Details);
         Assert.Equal(ReceiptTransactionItemQuantityType.Weighted, apples.QuantityType);
         Assert.Equal(ReceiptTransactionItemUom.Grams, apples.Uom);

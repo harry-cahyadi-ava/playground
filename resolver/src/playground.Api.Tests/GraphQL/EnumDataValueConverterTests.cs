@@ -3,7 +3,7 @@ namespace playground.Api.Tests.GraphQL;
 public sealed class EnumDataValueConverterTests
 {
     [Theory]
-    [InlineData("CS", ReceiptTransactionSalesChannel.ColesSupermarket)]
+    [InlineData("CS", ReceiptTransactionSalesChannel.BrickMortar)]
     [InlineData("CO_CS", ReceiptTransactionSalesChannel.ColesOnline)]
     public void FromDataValue_WhenGivenSalesChannelId_ReturnsMatchingMember(string value, ReceiptTransactionSalesChannel expected)
         => Assert.Equal(expected, EnumDataValueConverter.FromDataValue<ReceiptTransactionSalesChannel>(value));

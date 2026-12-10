@@ -6,7 +6,6 @@ namespace playground.API.GraphQL.Types;
 /// <param name="Edges">The transactions in the requested page, each with its own cursor.</param>
 /// <param name="PageInfo">The details about the page of transactions returned.</param>
 public sealed record ReceiptTransactionConnection(IReadOnlyList<ReceiptTransactionEdge> Edges, PageInfo PageInfo)
-    : IReceiptsResponse
 {
     public static ReceiptTransactionConnection From(Page<ReceiptTransaction> page)
         => new(page.ToEdges(static (cursor, node) => new ReceiptTransactionEdge(cursor, node)), page.PageInfo);

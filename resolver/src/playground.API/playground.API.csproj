@@ -12,11 +12,16 @@
 
   <ItemGroup>
     <PackageReference Include="HotChocolate.AspNetCore" />
+    <PackageReference Include="HotChocolate.AspNetCore.Authorization" />
     <PackageReference Include="HotChocolate.ApolloFederation" />
     <!-- Source generators: resolvers, DataLoaders and type registration are generated at build time (no reflection) -->
     <PackageReference Include="HotChocolate.Types.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Pinned above the versions JwtBearer depends on, to pick up the latest token-validation fixes -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
+    <!-- Pinned above the version IdentityModel depends on, which has a known vulnerability -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup>

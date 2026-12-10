@@ -13,6 +13,7 @@ internal static class SimulatedReceiptData
 {
     public const string CcpId = "ccp-1";
     public const string OnlineOrderId = "order-1001";
+    public const string OnlineSalesChannelCode = "CO_CS";
 
     private static readonly ReceiptTransactionAmount NoAmount = new()
     {
@@ -25,6 +26,19 @@ internal static class SimulatedReceiptData
         TeamMemberDiscount = 0m,
     };
 
+    // An in-store purchase only links the customer; an online order also captures their details for the tax invoice.
+    private static readonly ReceiptTransactionCustomer InStoreCustomer = new() { Customer = new Customer(CcpId) };
+
+    private static readonly ReceiptTransactionCustomer OnlineCustomer = new()
+    {
+        Customer = new Customer(CcpId),
+        Name = "Sam Sample",
+        Email = "sam.sample@example.com",
+        Address = "1 Sample Street, Melbourne VIC 3000",
+        Abn = "51 824 753 556",
+        PoNumber = "PO-7781",
+    };
+
     public static IReadOnlyList<StoredReceipt> Receipts { get; } =
     [
         // In-store purchase paid by card, with Flybuys points and a bag.
@@ -33,7 +47,8 @@ internal static class SimulatedReceiptData
             {
                 Id = "0042202511020915001",
                 ReceiptId = "1001",
-                Store = new Store("0042"),
+                FulfilmentStore = new Store("0042"),
+                Customer = InStoreCustomer,
                 ProcessedAt = new DateTimeOffset(2025, 11, 2, 9, 15, 0, TimeSpan.Zero),
                 SalesChannel = FromNullableDataValue<ReceiptTransactionSalesChannel>("CS"),
                 Amount = NoAmount with { Total = 11.75m, Gst = 0.45m, Savings = 1.20m },
@@ -84,8 +99,8 @@ internal static class SimulatedReceiptData
                         PaymentMethod = new ReceiptTransactionPaymentMethod
                         {
                             Type = "CARD",
-                            Scheme = "VISA",
-                            CardEndingNumber = "4242",
+                            CardScheme = "VISA",
+                            Last4Pan = "4242",
                             TenderId = "tender-1",
                         },
                     },
@@ -107,8 +122,9 @@ internal static class SimulatedReceiptData
             {
                 Id = "CO_CS_order-1001_created.json",
                 ReceiptId = OnlineOrderId,
-                Order = new Order(OnlineOrderId),
-                Store = new Store("0100"),
+                Order = OrderReferences.Create(OnlineOrderId, OnlineSalesChannelCode),
+                FulfilmentStore = new Store("0100"),
+                Customer = OnlineCustomer,
                 ProcessedAt = new DateTimeOffset(2025, 11, 5, 18, 30, 0, TimeSpan.Zero),
                 SalesChannel = FromNullableDataValue<ReceiptTransactionSalesChannel>("CO_CS"),
                 Amount = NoAmount with { Total = 19.70m, Gst = 0.70m, Savings = 0.50m, ShippingCharge = 12m },
@@ -165,8 +181,8 @@ internal static class SimulatedReceiptData
                         PaymentMethod = new ReceiptTransactionPaymentMethod
                         {
                             Type = "CREDIT",
-                            Scheme = "VISA",
-                            CardEndingNumber = "4242",
+                            CardScheme = "VISA",
+                            Last4Pan = "4242",
                             TenderId = "tender-2",
                         },
                         Metadata = new ReceiptTransactionPaymentMetadata
@@ -192,8 +208,9 @@ internal static class SimulatedReceiptData
             {
                 Id = "CO_CS_order-1001_refunded.json",
                 ReceiptId = OnlineOrderId,
-                Order = new Order(OnlineOrderId),
-                Store = new Store("0100"),
+                Order = OrderReferences.Create(OnlineOrderId, OnlineSalesChannelCode),
+                FulfilmentStore = new Store("0100"),
+                Customer = OnlineCustomer,
                 ProcessedAt = new DateTimeOffset(2025, 11, 7, 10, 0, 0, TimeSpan.Zero),
                 SalesChannel = FromNullableDataValue<ReceiptTransactionSalesChannel>("CO_CS"),
                 IsReturn = true,
@@ -223,8 +240,8 @@ internal static class SimulatedReceiptData
                         PaymentMethod = new ReceiptTransactionPaymentMethod
                         {
                             Type = "CREDIT",
-                            Scheme = "VISA",
-                            CardEndingNumber = "4242",
+                            CardScheme = "VISA",
+                            Last4Pan = "4242",
                             TenderId = "tender-3",
                         },
                     },
@@ -240,7 +257,7 @@ internal static class SimulatedReceiptData
             {
                 Id = "9001202510202005001",
                 ReceiptId = "2001",
-                Store = new Store("9001"),
+                FulfilmentStore = new Store("9001"),
                 ProcessedAt = new DateTimeOffset(2025, 10, 20, 20, 5, 0, TimeSpan.Zero),
                 SalesChannel = FromNullableDataValue<ReceiptTransactionSalesChannel>("CS"),
                 Amount = NoAmount with { Total = 25.00m, Gst = 2.27m },

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using HotChocolate;
 using HotChocolate.Execution;
@@ -13,17 +14,21 @@ internal sealed class SubgraphHarness : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
 
-    private SubgraphHarness(ServiceProvider services, IRequestExecutor executor, RecordingReceiptRepository repository, RecordingLoggerProvider logs)
+    private SubgraphHarness(ServiceProvider services, IRequestExecutor executor, RecordingReceiptRepository repository, FakeLoyaltyValidator loyalty, RecordingLoggerProvider logs)
     {
         _services = services;
         Executor = executor;
         Repository = repository;
+        Loyalty = loyalty;
         Logs = logs;
     }
 
     public IRequestExecutor Executor { get; }
 
     public RecordingReceiptRepository Repository { get; }
+
+    /// <summary>The loyalty validator the resolvers use; it rejects every number until one is accepted.</summary>
+    public FakeLoyaltyValidator Loyalty { get; }
 
     /// <summary>Everything the subgraph logged.</summary>
     public RecordingLoggerProvider Logs { get; }
@@ -37,48 +42,52 @@ internal sealed class SubgraphHarness : IAsyncDisposable
         Action<IRequestExecutorBuilder>? configureSchema = null)
     {
         var repository = new RecordingReceiptRepository(new InMemoryReceiptRepository(receipts ?? TestReceipts.Sample()));
+        var loyalty = new FakeLoyaltyValidator();
         var logs = new RecordingLoggerProvider();
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings ?? new Dictionary<string, string?>()).Build();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"{AuthorizationOptions.SectionName}:Authority"] = "https://issuer.test",
+                [$"{AuthorizationOptions.SectionName}:Audience"] = "receipts",
+                [$"{LoyaltyOptions.SectionName}:BaseUrl"] = "https://loyalty.test/",
+                [$"{LoyaltyOptions.SectionName}:ValidationUrlPath"] = "validate",
+            })
+            .AddInMemoryCollection(settings ?? new Dictionary<string, string?>())
+            .Build();
 
         var services = new ServiceCollection()
             .AddLogging(logging => logging.AddProvider(logs))
             .AddDigitalReceiptsSubgraph(configuration)
-            // Registered after AddDigitalReceiptsSubgraph so it replaces the default repository.
-            .AddSingleton<IReceiptRepository>(repository);
+            // Registered after AddDigitalReceiptsSubgraph so they replace the default repository and loyalty client.
+            .AddSingleton<IReceiptRepository>(repository)
+            .AddSingleton<ILoyaltyValidator>(loyalty);
 
         configureSchema?.Invoke(services.AddGraphQLServer());
 
         var provider = services.BuildServiceProvider();
         var executor = await provider.GetRequestExecutorAsync(cancellationToken: CancellationToken.None);
-        return new SubgraphHarness(provider, executor, repository, logs);
+        return new SubgraphHarness(provider, executor, repository, loyalty, logs);
     }
 
     /// <summary>Executes an operation, optionally as a signed-in customer, and returns the JSON response.</summary>
+    /// <param name="ccpId">The signed-in customer's CCP id; null for an anonymous caller.</param>
     public Task<JsonDocument> ExecuteAsync(
         string query,
         Dictionary<string, object?>? variables = null,
         string? ccpId = TestReceipts.CcpId)
-        => ExecuteAsAsync(
-            query,
-            ccpId is null ? null : AuthorizationResult.Success(new UserContext { CcpId = ccpId }),
-            variables);
+        => ExecuteAsAsync(query, ccpId is null ? TestUsers.Anonymous : TestUsers.Customer(ccpId), variables);
 
-    /// <summary>Executes an operation with the given outcome of the token validation (null: no token was sent).</summary>
+    /// <summary>Executes an operation as the given caller, as authenticated by JwtBearer.</summary>
     public async Task<JsonDocument> ExecuteAsAsync(
         string query,
-        AuthorizationResult? authorization,
+        ClaimsPrincipal user,
         Dictionary<string, object?>? variables = null)
     {
-        var request = OperationRequestBuilder.New().SetDocument(query);
+        var request = OperationRequestBuilder.New().SetDocument(query).SetUser(user);
 
         if (variables is not null)
         {
             request.SetVariableValues(variables);
-        }
-
-        if (authorization is not null)
-        {
-            request.SetGlobalState(AuthorizationResult.GlobalStateKey, authorization);
         }
 
         var result = await Executor.ExecuteAsync(request.Build(), CancellationToken.None);

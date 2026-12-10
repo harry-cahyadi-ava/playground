@@ -13,31 +13,31 @@ public sealed class ReceiptQueriesTests
         await using var harness = await SubgraphHarness.CreateAsync();
 
         var data = await harness.QueryAsync(
-            """{ receipt(input: { transactionId: "receipt-2" }) { __typename ... on ReceiptTransaction { id receiptId order { id } store { id } } } }""");
+            """{ receipt(input: { transactionId: "receipt-2" }) { __typename ... on ReceiptTransaction { id receiptId order { salesChannelOrderId salesChannelCode } fulfilmentStore { id } } } }""");
 
         var receipt = data.GetProperty("receipt");
         Assert.Equal("ReceiptTransaction", receipt.GetProperty("__typename").GetString());
         Assert.Equal("receipt-2", receipt.GetProperty("id").GetString());
         Assert.Equal("receipt-2-receipt", receipt.GetProperty("receiptId").GetString());
-        Assert.Equal(TestReceipts.OrderId, receipt.GetProperty("order").GetProperty("id").GetString());
-        Assert.Equal("store-100", receipt.GetProperty("store").GetProperty("id").GetString());
+        Assert.Equal(TestReceipts.OrderId, receipt.GetProperty("order").GetProperty("salesChannelOrderId").GetString());
+        Assert.Equal(TestReceipts.OrderSubgraphSalesChannelCode, receipt.GetProperty("order").GetProperty("salesChannelCode").GetString());
+        Assert.Equal("store-100", receipt.GetProperty("fulfilmentStore").GetProperty("id").GetString());
     }
 
     [Theory]
     [InlineData("ccp-2", "receipt-1")] // belongs to another customer
     [InlineData(TestReceipts.CcpId, "missing")] // does not exist
     [InlineData(TestReceipts.CcpId, "receipt-4")] // anonymous in-store receipt: no customer owns it
-    public async Task GetReceiptAsync_WhenReceiptIsMissingOrNotOwned_ReturnsNotFoundError(string ccpId, string transactionId)
+    public async Task GetReceiptAsync_WhenReceiptIsMissingOrNotOwned_ReturnsNullWithoutErrors(string ccpId, string transactionId)
     {
         await using var harness = await SubgraphHarness.CreateAsync();
 
+        // QueryAsync fails the test if the response carries any errors.
         var data = await harness.QueryAsync(
-            $$"""{ receipt(input: { transactionId: "{{transactionId}}" }) { __typename ... on Error { message } } }""",
+            $$"""{ receipt(input: { transactionId: "{{transactionId}}" }) { id } }""",
             ccpId: ccpId);
 
-        var result = data.GetProperty("receipt");
-        Assert.Equal("NotFoundError", result.GetProperty("__typename").GetString());
-        Assert.Equal($"Receipt '{transactionId}' was not found.", result.GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("receipt").ValueKind);
     }
 
     [Fact]
@@ -194,9 +194,10 @@ public sealed class ReceiptQueriesTests
     }
 
     [Fact]
-    public async Task ReceiptQueries_WhenLoyaltyAssociationCodeIsGiven_PassesTrimmedCodeAndDropsBlankCodes()
+    public async Task ReceiptQueries_WhenLoyaltyAssociationCodeBelongsToCustomer_PassesTrimmedCodeAndSkipsBlankCodes()
     {
         await using var harness = await SubgraphHarness.CreateAsync();
+        harness.Loyalty.Accept(TestReceipts.CcpId, "ABC123");
 
         await harness.QueryAsync(
             """
@@ -208,53 +209,100 @@ public sealed class ReceiptQueriesTests
 
         Assert.Equal(new ReceiptUserContext(TestReceipts.CcpId, "ABC123"), Assert.Single(harness.Repository.IdLookups).User);
         Assert.Equal(new ReceiptUserContext(TestReceipts.CcpId), Assert.Single(harness.Repository.PageLookups).User);
+        // Only the non-blank code is sent for validation.
+        Assert.Equal([(TestReceipts.CcpId, "ABC123")], harness.Loyalty.Calls);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public async Task ReceiptQueries_WhenNoCustomerIsSignedIn_ReturnsUnauthorizedErrorWithoutCallingRepository(string? ccpId)
+    [Fact]
+    public async Task ReceiptQueries_WhenLoyaltyAssociationCodeDoesNotBelongToCustomer_DropsCodeAndStillReturnsReceipts()
+    {
+        await using var harness = await SubgraphHarness.CreateAsync();
+        harness.Loyalty.Accept("ccp-2", "ABC123");
+
+        var data = await harness.QueryAsync(
+            """
+            {
+              receipt(input: { transactionId: "receipt-1", loyaltyAssociationCode: "ABC123" }) { ... on ReceiptTransaction { id } }
+              receipts(input: { loyaltyAssociationCode: "ABC123" }) { __typename }
+            }
+            """);
+
+        Assert.Equal("receipt-1", data.GetProperty("receipt").GetProperty("id").GetString());
+        Assert.Equal(new ReceiptUserContext(TestReceipts.CcpId), Assert.Single(harness.Repository.IdLookups).User);
+        Assert.Equal(new ReceiptUserContext(TestReceipts.CcpId), Assert.Single(harness.Repository.PageLookups).User);
+    }
+
+    [Fact]
+    public async Task ReceiptQueries_WhenNoCustomerIsSignedIn_ReturnsAuthRequiredInRootErrorsWithoutCallingRepository()
     {
         await using var harness = await SubgraphHarness.CreateAsync();
 
-        var data = await harness.QueryAsync(
-            """{ receipt(input: { transactionId: "receipt-1" }) { __typename } receipts { __typename ... on UnauthorizedError { message } } }""",
-            ccpId: ccpId);
+        using var result = await harness.ExecuteAsync(
+            """{ receipt(input: { transactionId: "receipt-1" }) { __typename } receipts { __typename } }""",
+            ccpId: null);
 
-        Assert.Equal("UnauthorizedError", data.GetProperty("receipt").GetProperty("__typename").GetString());
-        Assert.Equal("UnauthorizedError", data.GetProperty("receipts").GetProperty("__typename").GetString());
-        Assert.Equal(UnauthorizedError.SignInRequired.Message, data.GetProperty("receipts").GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, result.RootElement.GetProperty("data").ValueKind);
+        var errors = result.RootElement.GetProperty("errors").EnumerateArray().ToList();
+        Assert.Equal(["receipt", "receipts"], errors.Select(e => e.GetProperty("path")[0].GetString()).Order());
+        Assert.All(errors, error =>
+        {
+            Assert.Equal(ReceiptErrorCodes.AuthRequired, error.GetProperty("extensions").GetProperty("code").GetString());
+            Assert.Equal(AuthErrorFilter.AuthRequiredMessage, error.GetProperty("message").GetString());
+        });
         Assert.Empty(harness.Repository.IdLookups);
         Assert.Empty(harness.Repository.PageLookups);
     }
 
     [Fact]
-    public async Task ReceiptQueries_WhenRepositoryFails_ReturnsInternalServerErrorWithoutDetails()
+    public async Task ReceiptQueries_WhenCallerHasNoCcpIdOrLacksARequiredRole_ReturnsNotAuthorizedWithoutCallingRepository()
     {
-        await using var harness = await SubgraphHarness.CreateAsync();
+        await using var harness = await SubgraphHarness.CreateAsync(
+            settings: new Dictionary<string, string?> { [$"{AuthorizationOptions.SectionName}:RequiredRoles:0"] = "receipts.read" });
 
-        harness.Repository.FailWith(new InvalidOperationException("database is down"));
+        using var noCcpId = await harness.ExecuteAsAsync("{ receipts { __typename } }", TestUsers.Customer(ccpId: null, "receipts.read"));
+        using var noRole = await harness.ExecuteAsAsync("{ receipts { __typename } }", TestUsers.Customer());
 
-        var data = await harness.QueryAsync(
-            """{ receipt(input: { transactionId: "receipt-1" }) { __typename } receipts { __typename ... on InternalServerError { message } } }""");
+        foreach (var result in new[] { noCcpId, noRole })
+        {
+            var error = Assert.Single(result.RootElement.GetProperty("errors").EnumerateArray());
+            Assert.Equal(ReceiptErrorCodes.NotAuthorized, error.GetProperty("extensions").GetProperty("code").GetString());
+        }
 
-        Assert.Equal("InternalServerError", data.GetProperty("receipt").GetProperty("__typename").GetString());
-        Assert.Equal("InternalServerError", data.GetProperty("receipts").GetProperty("__typename").GetString());
-        Assert.DoesNotContain("database is down", data.GetRawText());
+        Assert.Empty(harness.Repository.PageLookups);
     }
 
     [Fact]
-    public async Task ReceiptQueries_WhenRepositoryFailsDuringATracedRequest_ReturnsTraceIdAsReference()
+    public async Task ReceiptQueries_WhenCallerHoldsEveryRequiredRole_ReturnsTheirReceipts()
+    {
+        await using var harness = await SubgraphHarness.CreateAsync(
+            settings: new Dictionary<string, string?> { [$"{AuthorizationOptions.SectionName}:RequiredRoles:0"] = "receipts.read" });
+
+        using var result = await harness.ExecuteAsAsync(
+            "{ receipts { pageInfo { totalCount } } }",
+            TestUsers.Customer(TestReceipts.CcpId, "receipts.read", "other"));
+
+        Assert.False(result.RootElement.TryGetProperty("errors", out var errors), errors.ToString());
+        Assert.Equal(3, result.RootElement.GetProperty("data").GetProperty("receipts").GetProperty("pageInfo").GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task ReceiptQueries_WhenRepositoryFails_ReturnsUpstreamErrorInRootErrorsWithoutDetails()
     {
         await using var harness = await SubgraphHarness.CreateAsync();
         harness.Repository.FailWith(new InvalidOperationException("database is down"));
         using var activity = new System.Diagnostics.Activity("request").Start();
 
-        var data = await harness.QueryAsync("{ receipts { ... on InternalServerError { message } } }");
+        using var result = await harness.ExecuteAsync(
+            """{ receipt(input: { transactionId: "receipt-1" }) { __typename } receipts { __typename } }""");
 
-        Assert.Equal(
-            $"{InternalServerError.Unexpected.Message} Reference: {activity.TraceId}.",
-            data.GetProperty("receipts").GetProperty("message").GetString());
+        var errors = result.RootElement.GetProperty("errors").EnumerateArray().ToList();
+        Assert.Equal(["receipt", "receipts"], errors.Select(e => e.GetProperty("path")[0].GetString()).Order());
+        Assert.All(errors, error =>
+        {
+            Assert.Equal(ReceiptErrorCodes.UpstreamError, error.GetProperty("extensions").GetProperty("code").GetString());
+            Assert.Equal(activity.TraceId.ToString(), error.GetProperty("extensions").GetProperty("traceId").GetString());
+        });
+        Assert.DoesNotContain("database is down", result.RootElement.GetRawText());
     }
 
     [Fact]

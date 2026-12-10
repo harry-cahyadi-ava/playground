@@ -9,8 +9,29 @@ namespace playground.Api.Tests.GraphQL;
 /// </summary>
 public sealed class SchemaContractTests
 {
-    // Added by Apollo Federation and the built-in scalars; not part of the contract file.
-    private static readonly HashSet<string> FederationTypes = ["_Service", "_Any", "_Entity", "FieldSet", "link__Import", "link__Purpose"];
+    // Added by Apollo Federation, the built-in scalars and HotChocolate's authorization (ApplyPolicy, @inaccessible);
+    // not part of the contract file.
+    private static readonly HashSet<string> FederationTypes = ["_Service", "_Any", "_Entity", "FieldSet", "link__Import", "link__Purpose", "ApplyPolicy"];
+
+    // The only root fields open to anonymous callers: federation plumbing the router calls without a user token
+    // (_entities checks the GraphQL policy in the reference resolver), and introspection, whose names start with "__".
+    private static readonly HashSet<string> OpenRootFields = ["_service", "_entities"];
+
+    [Fact]
+    public async Task AddDigitalReceiptsSubgraph_WhenSchemaIsBuilt_RequiresAuthorizationOnEveryRootFieldExceptTheOpenOnes()
+    {
+        await using var harness = await SubgraphHarness.CreateAsync();
+        var schema = harness.Executor.Schema;
+
+        var fields = new[] { schema.QueryType, schema.MutationType, schema.SubscriptionType }
+            .Where(type => type is not null)
+            .SelectMany(type => type!.Fields)
+            .Where(field => !OpenRootFields.Contains(field.Name) && !field.Name.StartsWith("__", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Contains(fields, field => field.Name == "receipts");
+        Assert.Empty(fields.Where(field => !field.Directives.ContainsName("authorize")).Select(field => field.Name));
+    }
 
     [Fact]
     public async Task AddDigitalReceiptsSubgraph_WhenSchemaIsBuilt_MatchesEveryContractType()
@@ -46,6 +67,7 @@ public sealed class SchemaContractTests
         Assert.Contains("https://specs.apollo.dev/federation/v2.5", sdl);
         Assert.Contains("@namespace(name: \"Receipt\")", sdl);
         Assert.DoesNotContain("@cost", sdl);
+        Assert.Matches(@"enum ApplyPolicy\s+@inaccessible", sdl);
     }
 
     [Fact]

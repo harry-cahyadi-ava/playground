@@ -1,22 +1,28 @@
 using playground.API.GraphQL.Scalars;
 using HotChocolate;
+using HotChocolate.ApolloFederation.Types;
 using HotChocolate.Types;
 
 namespace playground.API.GraphQL.Types;
 
-/// <summary>A receipt for an in-store or online purchase.</summary>
-public sealed record ReceiptTransaction : IReceiptResponse
+/// <summary>
+/// A receipt for an in-store or online purchase. It is a federation entity: other subgraphs can reference it by
+/// <see cref="Id"/>, which is resolved by <see cref="ResolveReferenceAsync"/>.
+/// </summary>
+[Key("id")]
+public sealed partial record ReceiptTransaction
 {
     /// <summary>
-    /// TP unique identifier for the transaction.
-    /// In-store: transaction barcode. Online: transaction file name.
+    /// The unique identifier for a transaction (supplied by TP).
+    /// In-store: transaction barcode (composite numeric reference for a POS transaction).
+    /// Online: TP invoice XML file name (e.g. ea164854369_100821).
     /// </summary>
     [ID]
     public required string Id { get; init; }
 
     /// <summary>
     /// The unique identifier for a purchase.
-    /// In-store: TP transaction number. Online: RAFE order id (identical to Order.orderId in the Order subgraph).
+    /// In-store: TP transaction number. Online: RAFE order id (identical to Order.OrderId in the Order subgraph).
     /// </summary>
     [ID]
     public required string ReceiptId { get; init; }
@@ -28,8 +34,17 @@ public sealed record ReceiptTransaction : IReceiptResponse
     /// </summary>
     public Order? Order { get; init; }
 
-    /// <summary>Reference to Store entity based on the Store Id passed by TP.</summary>
-    public required Store Store { get; init; }
+    /// <summary>
+    /// The store at which the transaction was made.
+    /// This is a reference to Store entity based on the Store Id passed by TP.
+    /// </summary>
+    public required Store FulfilmentStore { get; init; }
+
+    /// <summary>
+    /// The customer associated with this transaction.
+    /// Null if the transaction does not have an associated customer (e.g. if it is an anonymous in-store purchase).
+    /// </summary>
+    public ReceiptTransactionCustomer? Customer { get; init; }
 
     /// <summary>The date and time when the transaction was processed.</summary>
     public required DateTimeOffset ProcessedAt { get; init; }

@@ -7,7 +7,7 @@ namespace playground.API.GraphQL;
 /// <summary>
 /// Lets C# names dictate the schema names without naming attributes. C# interfaces carry the conventional
 /// <c>I</c> prefix, which is dropped for the GraphQL unions and interfaces they map to
-/// (e.g. <see cref="IReceiptResponse"/> becomes <c>ReceiptResponse</c> and <see cref="IError"/> becomes <c>Error</c>).
+/// (e.g. <see cref="IReceiptTransactionItemDetails"/> becomes <c>ReceiptTransactionItemDetails</c>).
 /// </summary>
 public sealed class SubgraphNamingConventions : DefaultNamingConventions
 {

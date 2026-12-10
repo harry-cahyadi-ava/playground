@@ -9,7 +9,7 @@ public sealed record ReceiptInput
     [ID]
     public required string TransactionId { get; init; }
 
-    /// <summary>Encoded value of the loyalty association number (e.g. flybuys).</summary>
+    /// <summary>The loyalty association number (e.g. Flybuys).</summary>
     public string? LoyaltyAssociationCode { get; init; }
 }
 
@@ -20,7 +20,7 @@ public sealed record ReceiptsInput
 
     public ReceiptPaginationInput? Pagination { get; init; }
 
-    /// <summary>Encoded value of the loyalty association number (e.g. flybuys).</summary>
+    /// <summary>The loyalty association number (e.g. Flybuys).</summary>
     public string? LoyaltyAssociationCode { get; init; }
 }
 

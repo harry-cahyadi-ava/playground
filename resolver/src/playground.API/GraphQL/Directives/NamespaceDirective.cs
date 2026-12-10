@@ -1,4 +1,7 @@
+using HotChocolate.Configuration;
 using HotChocolate.Types;
+using HotChocolate.Types.Descriptors;
+using HotChocolate.Types.Descriptors.Configurations;
 
 namespace playground.API.GraphQL.Directives;
 
@@ -14,5 +17,23 @@ public sealed class NamespaceDirectiveType : DirectiveType<NamespaceDirective>
         descriptor.Description("Declares the namespace of the subgraph.");
         descriptor.Location(DirectiveLocation.Schema);
         descriptor.Argument(d => d.Name).Type<NonNullType<StringType>>();
+    }
+}
+
+/// <summary>
+/// Puts <c>@namespace(name: "Receipt")</c> on the schema definition. A type interceptor rather than
+/// <c>ConfigureSchema(b => b.SetSchema(...))</c>, because HotChocolate's authorization calls <c>SetSchema</c> itself
+/// while the schema is created, which replaces any earlier <c>SetSchema</c> configuration.
+/// </summary>
+public sealed class NamespaceDirectiveTypeInterceptor : TypeInterceptor
+{
+    public override void OnBeforeRegisterDependencies(ITypeDiscoveryContext discoveryContext, TypeSystemConfiguration configuration)
+    {
+        if (configuration is SchemaTypeConfiguration schema)
+        {
+            SchemaTypeDescriptor
+                .From(discoveryContext.DescriptorContext, schema)
+                .Directive(new NamespaceDirective(ServiceCollectionExtensions.SchemaNamespace));
+        }
     }
 }

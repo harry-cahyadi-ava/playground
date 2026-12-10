@@ -26,6 +26,8 @@
     <Using Include="playground.API.GraphQL.Authorization" />
     <Using Include="playground.API.GraphQL.Data" />
     <Using Include="playground.API.GraphQL.Diagnostics" />
+    <Using Include="playground.API.GraphQL.Directives" />
+    <Using Include="playground.API.GraphQL.Loyalty" />
     <Using Include="playground.API.GraphQL.Paging" />
     <Using Include="playground.API.GraphQL.Scalars" />
     <Using Include="playground.API.GraphQL.Types" />

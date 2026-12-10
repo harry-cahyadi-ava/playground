@@ -76,9 +76,11 @@ public sealed class GraphQLExecutionOptionsTests
 
     private static ServiceProvider BuildServices(Dictionary<string, string?> settings)
     {
-        // Valid authorisation settings, so only the execution options can fail startup validation.
+        // Valid authorisation and loyalty settings, so only the execution options can fail startup validation.
         settings["GraphQL:Authorization:Authority"] = "https://issuer.test";
         settings["GraphQL:Authorization:Audience"] = "receipts";
+        settings[$"{LoyaltyOptions.SectionName}:BaseUrl"] = "https://loyalty.test/";
+        settings[$"{LoyaltyOptions.SectionName}:ValidationUrlPath"] = "validate";
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 

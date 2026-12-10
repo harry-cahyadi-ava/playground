@@ -7,8 +7,13 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseAuthentication();
+// Applies the /graphql endpoint policy, which authenticates GraphQL callers with the subgraph's own scheme. A missing
+// or rejected token leaves the request anonymous, and [Authorize] on the GraphQL fields decides what it may see.
+app.UseAuthorization();
+
 // GraphQL endpoint (default route: /graphql).
-app.MapGraphQL();
+app.MapGraphQLEndpoint();
 app.MapHealthChecks("/health");
 
 app.Run();

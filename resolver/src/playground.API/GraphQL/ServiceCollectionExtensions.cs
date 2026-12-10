@@ -2,16 +2,18 @@ using playground.API.GraphQL.Authorization;
 using playground.API.GraphQL.Data;
 using playground.API.GraphQL.Diagnostics;
 using playground.API.GraphQL.Directives;
+using playground.API.GraphQL.Loyalty;
 using playground.API.GraphQL.Paging;
 using playground.API.GraphQL.Scalars;
 using playground.API.GraphQL.Types;
 using HotChocolate;
 using HotChocolate.ApolloFederation;
+using HotChocolate.ApolloFederation.Types;
 using HotChocolate.Execution.Configuration;
 using HotChocolate.Types.Descriptors;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using AspNetCoreAuthorizationOptions = Microsoft.AspNetCore.Authorization.AuthorizationOptions;
 
 // Makes the source generator emit AddDigitalReceiptsTypes(), which registers every resolver, type extension and DataLoader.
 [assembly: Module("DigitalReceiptsTypes")]
@@ -32,9 +34,12 @@ public static class ServiceCollectionExtensions
         services
             .AddPaginationOptions(configuration)
             .AddExecutionOptions(configuration)
-            .AddTokenValidation(configuration)
+            .AddJwtAuthentication(configuration)
+            .AddLoyaltyValidation(configuration)
             .AddReceiptRepository()
             .AddGraphQLServer()
+            // [Authorize] on fields, evaluated against the caller JwtBearer authenticated (HttpContext.User).
+            .AddAuthorization()
             .AddSubgraphSchema()
             .AddRequestRules(configuration);
 
@@ -72,9 +77,9 @@ public static class ServiceCollectionExtensions
         return services.AddSingleton(sp => sp.GetRequiredService<IOptions<PaginationOptions>>().Value);
     }
 
-    private static IServiceCollection AddTokenValidation(this IServiceCollection services, IConfiguration configuration)
+    private static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        // The authority and audience must be configured, otherwise every receipt query would be unauthorised.
+        // The authority and audience must be configured, otherwise no token could ever be accepted.
         services
             .AddOptions<AuthorizationOptions>()
             .Bind(configuration.GetSection(AuthorizationOptions.SectionName))
@@ -83,18 +88,70 @@ public static class ServiceCollectionExtensions
                 $"{AuthorizationOptions.SectionName}:Authority must be an absolute URL and Audience must be set.")
             .ValidateOnStart();
 
-        // The discovery document and signing keys are fetched on first use, then cached and refreshed by the manager.
-        services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(sp =>
-        {
-            var authorization = sp.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
+        // The subgraph's own scheme, which is not made the default scheme: a host application's authentication (its
+        // "Bearer" scheme, default scheme, claim mapping and events) is left as it is. Only /graphql uses this scheme
+        // (see MapGraphQLEndpoint). JwtBearer fetches the discovery document and signing keys on first use, caches them
+        // and reloads them when a token is signed with an unknown key (key rotation).
+        services.AddAuthentication().AddJwtBearer(GraphQLPolicy.AuthenticationScheme);
+        services
+            .AddOptions<JwtBearerOptions>(GraphQLPolicy.AuthenticationScheme)
+            .Configure<IOptions<AuthorizationOptions>>((jwt, options) =>
+            {
+                var settings = options.Value;
 
-            return new ConfigurationManager<OpenIdConnectConfiguration>(
-                $"{authorization.Authority.TrimEnd('/')}/.well-known/openid-configuration",
-                new OpenIdConnectConfigurationRetriever(),
-                new HttpDocumentRetriever { RequireHttps = authorization.RequireHttpsMetadata });
+                jwt.Authority = settings.Authority;
+                jwt.Audience = settings.Audience;
+                jwt.RequireHttpsMetadata = settings.RequireHttpsMetadata;
+                // Keep the claim names as issued ("sub", "roles"), instead of mapping them to the long WS-* names. This
+                // only affects GraphQL callers, as the scheme is the subgraph's own.
+                jwt.MapInboundClaims = false;
+                jwt.TokenValidationParameters.ValidIssuer = string.IsNullOrWhiteSpace(settings.Issuer) ? null : settings.Issuer;
+                jwt.TokenValidationParameters.NameClaimType = GraphQLPolicy.SubjectClaim;
+                jwt.TokenValidationParameters.RoleClaimType = settings.RoleClaimType;
+                jwt.TokenValidationParameters.ClockSkew = TimeSpan.FromMinutes(1);
+                jwt.Events = new JwtBearerEvents { OnAuthenticationFailed = AuthenticationFailures.OnAuthenticationFailedAsync };
+            });
+
+        services.AddAuthorization();
+        services
+            .AddOptions<AspNetCoreAuthorizationOptions>()
+            .Configure<IOptions<AuthorizationOptions>>((authorization, options)
+                => authorization.AddPolicy(GraphQLPolicy.Name, policy => GraphQLPolicy.Configure(policy, options.Value.RequiredRoles)));
+
+        // AuthErrorFilter reads the authentication failure recorded on the HttpContext.
+        return services.AddHttpContextAccessor();
+    }
+
+    // Validates the loyalty association number supplied in the query input against the caller's CCP id.
+    private static IServiceCollection AddLoyaltyValidation(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .AddOptions<LoyaltyOptions>()
+            .Bind(configuration.GetSection(LoyaltyOptions.SectionName))
+            .Validate(
+                o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _),
+                $"{LoyaltyOptions.SectionName}:BaseUrl must be an absolute URL.")
+            .Validate(
+                o => !string.IsNullOrWhiteSpace(o.ValidationUrlPath) && Uri.TryCreate(o.ValidationUrlPath, UriKind.Relative, out _),
+                $"{LoyaltyOptions.SectionName}:ValidationUrlPath must be a relative path.")
+            .Validate(
+                o => o.RequestTimeout > TimeSpan.Zero,
+                $"{LoyaltyOptions.SectionName}:RequestTimeout must be greater than zero.")
+            .ValidateOnStart();
+
+        services.AddHttpClient<ILoyaltyValidator, LoyaltyServiceClient>((sp, client) =>
+        {
+            var options = sp.GetRequiredService<IOptions<LoyaltyOptions>>().Value;
+            // A trailing slash keeps the base URL's last segment when the validation path is appended to it.
+            client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
+            client.Timeout = options.RequestTimeout;
         });
 
-        return services.AddSingleton<IAuthorizationHandler, AuthorizationHandler>();
+        // TODO: Remove once the loyalty service is available, so LoyaltyServiceClient (registered above) is used.
+        // Registered last, so it replaces the HTTP client as the ILoyaltyValidator.
+        services.AddSingleton<ILoyaltyValidator, AlwaysValidLoyaltyValidator>();
+
+        return services;
     }
 
     // TODO: Replace with the Digital Receipt Service client once it is available.
@@ -110,17 +167,15 @@ public static class ServiceCollectionExtensions
             // C# names dictate the schema names (no naming attributes).
             .AddConvention<INamingConventions, SubgraphNamingConventions>()
             // Types that are only reachable through unions, so they are registered explicitly.
-            .AddType<ReceiptTransaction>()
-            .AddType<ReceiptTransactionConnection>()
             .AddType<ReceiptTransactionItemProduct>()
             .AddType<ReceiptTransactionItemBag>()
-            .AddType<NotFoundError>()
-            .AddType<UnauthorizedError>()
-            .AddType<InternalServerError>()
             .AddSubgraphScalars()
             .AddDirectiveType<MetadataDirectiveType>()
             .AddDirectiveType<NamespaceDirectiveType>()
-            .ConfigureSchema(schema => schema.SetSchema(d => d.Directive(new NamespaceDirective(SchemaNamespace))));
+            .TryAddTypeInterceptor<NamespaceDirectiveTypeInterceptor>()
+            // HotChocolate's authorization adds this enum for its internal @authorize directive. It is published in the
+            // SDL, so it is hidden from the supergraph's API schema.
+            .AddTypeExtension(new EnumTypeExtension(d => d.Name("ApplyPolicy").Inaccessible()));
 
     private static IRequestExecutorBuilder AddSubgraphScalars(this IRequestExecutorBuilder builder)
         => builder
@@ -136,12 +191,10 @@ public static class ServiceCollectionExtensions
     private static IRequestExecutorBuilder AddRequestRules(this IRequestExecutorBuilder builder, IConfiguration configuration)
         => builder
             .AddErrorFilter<PaginationErrorFilter>()
-            // Logs unexpected execution errors and tags them with the trace id that is also on the log entries.
+            .AddErrorFilter(services => new AuthErrorFilter(GetApplicationService<IHttpContextAccessor>(services)))
+            // Logs unexpected execution errors and tags them with UPSTREAM_ERROR and the trace id of the log entries.
             .AddDiagnosticEventListener(services => new ExecutionErrorLogger(GetApplicationService<ILogger<ExecutionErrorLogger>>(services)))
-            .AddErrorFilter<TraceIdErrorFilter>()
-            // Identifies the caller of every request; RequireAuthorizationTypeInterceptor makes root fields require one.
-            .AddHttpRequestInterceptor<RequestInterceptor>()
-            .TryAddTypeInterceptor(typeof(RequireAuthorizationTypeInterceptor))
+            .AddErrorFilter<UnexpectedErrorFilter>()
             // Schema introspection (__schema, __type) is only for development tools; _service { sdl } stays available
             // for supergraph composition.
             .DisableIntrospection(!configuration.GetValue<bool>(AllowIntrospectionKey))
