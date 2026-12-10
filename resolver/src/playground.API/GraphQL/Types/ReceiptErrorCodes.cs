@@ -1,5 +1,3 @@
-using HotChocolate;
-
 namespace playground.API.GraphQL.Types;
 
 /// <summary>

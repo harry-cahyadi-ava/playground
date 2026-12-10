@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using HotChocolate;
 using playground.API.GraphQL.Paging;
 
 namespace playground.API.GraphQL.Diagnostics;

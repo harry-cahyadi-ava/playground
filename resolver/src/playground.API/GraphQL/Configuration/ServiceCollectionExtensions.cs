@@ -6,8 +6,6 @@ using playground.API.GraphQL.Loyalty;
 using playground.API.GraphQL.Paging;
 using playground.API.GraphQL.Scalars;
 using playground.API.GraphQL.Types;
-using HotChocolate;
-using HotChocolate.ApolloFederation;
 using HotChocolate.ApolloFederation.Types;
 using HotChocolate.Execution.Configuration;
 using HotChocolate.Types.Descriptors;

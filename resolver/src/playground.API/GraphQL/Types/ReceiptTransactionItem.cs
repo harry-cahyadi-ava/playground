@@ -1,5 +1,3 @@
-using HotChocolate.Types;
-
 namespace playground.API.GraphQL.Types;
 
 /// <summary>An item within a transaction.</summary>

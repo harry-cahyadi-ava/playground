@@ -2,7 +2,6 @@ using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
-using HotChocolate.Types;
 
 namespace playground.API.GraphQL.Scalars;
 

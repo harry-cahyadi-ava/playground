@@ -1,5 +1,3 @@
-using HotChocolate.Types;
-
 namespace playground.API.GraphQL.Types;
 
 /// <summary>The input for the receipt query.</summary>

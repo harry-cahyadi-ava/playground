@@ -1,5 +1,4 @@
 using HotChocolate.ApolloFederation.Types;
-using HotChocolate.Types;
 
 namespace playground.API.GraphQL.Types;
 

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using playground.API.GraphQL.Loyalty;
 
 namespace playground.Api.Tests.GraphQL;
 

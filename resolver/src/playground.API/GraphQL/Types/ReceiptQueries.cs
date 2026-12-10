@@ -4,9 +4,7 @@ using playground.API.GraphQL.Data;
 using playground.API.GraphQL.DataLoaders;
 using playground.API.GraphQL.Loyalty;
 using playground.API.GraphQL.Paging;
-using HotChocolate;
 using HotChocolate.Authorization;
-using HotChocolate.Types;
 
 namespace playground.API.GraphQL.Types;
 

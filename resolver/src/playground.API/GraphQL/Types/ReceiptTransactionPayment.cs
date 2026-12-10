@@ -1,5 +1,3 @@
-using HotChocolate.Types;
-
 namespace playground.API.GraphQL.Types;
 
 /// <summary>A payment made towards a transaction.</summary>

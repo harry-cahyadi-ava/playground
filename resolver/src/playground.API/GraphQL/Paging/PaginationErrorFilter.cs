@@ -1,4 +1,3 @@
-using HotChocolate;
 using HotChocolate.Execution;
 
 namespace playground.API.GraphQL.Paging;

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using HotChocolate.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

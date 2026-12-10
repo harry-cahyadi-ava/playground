@@ -1,6 +1,4 @@
 using playground.API.GraphQL.Paging;
-using HotChocolate;
-using HotChocolate.Types;
 
 namespace playground.API.GraphQL.Types;
 

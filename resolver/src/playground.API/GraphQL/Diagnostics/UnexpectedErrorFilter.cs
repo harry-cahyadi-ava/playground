@@ -1,4 +1,3 @@
-using HotChocolate;
 using HotChocolate.Execution;
 using ReceiptErrorCodes = playground.API.GraphQL.Types.ReceiptErrorCodes;
 

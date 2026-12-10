@@ -1,5 +1,4 @@
 using playground.API.GraphQL.Types;
-using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
 
 namespace playground.API.GraphQL.Configuration;

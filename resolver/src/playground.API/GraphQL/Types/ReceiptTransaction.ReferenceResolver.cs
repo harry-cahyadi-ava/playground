@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using HotChocolate;
 using HotChocolate.ApolloFederation.Resolvers;
 using Microsoft.AspNetCore.Authorization;
 using playground.API.GraphQL.Authorization;
